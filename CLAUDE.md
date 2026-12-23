@@ -46,23 +46,22 @@ a screenshot is the true render). **The suite must stay 100% green.**
 > case for a new interactive state). A component absent from the gallery is a
 > component no snapshot protects — that gap is a bug.
 
-### Enforcement — `pre-commit`
+### Enforcement — CI for snapshots, `pre-commit` for ruff
 
-`.githooks/pre-commit` runs **two independent gates**, each skipped when nothing
-it guards is staged (a docs-only commit runs neither and stays fast):
+| Gate | Where | Fires on | Runs |
+|---|---|---|---|
+| ruff | `.githooks/pre-commit` | staged `*.py`, `pyproject.toml` | `ruff check .` + `ruff format --check .` |
+| snapshots | `.github/workflows/ci.yml`, job `visual-snapshots` | every pull request into `main` | `uv run pytest` |
 
-| Gate | Fires on staged | Runs |
-|---|---|---|
-| 1 · ruff | `*.py`, `pyproject.toml` | `ruff check .` + `ruff format --check .` |
-| 2 · snapshots | `static/`, `templates/`, `demo/`, `tests/` | `uv run pytest` |
+The hook stays fast: no browser. The snapshot suite is not in any git hook, so run
+it yourself after a render edit and before you push. CI runs it in a pinned Debian
+trixie container with the fonts the baselines were made with; on a mismatch it
+uploads the `*.actual.png` files as an artifact. One-time machine setup (arm the
+hook, install the browser) is the human dev's job — see `README.md` §"Visual
+snapshot tests". Assume it is already armed.
 
-Gate 1 goes first — it is cheap and fails before the browser starts. It blocks on
-a mismatch and prints the fix; gate 2 blocks and prints how to re-baseline.
-One-time machine setup (arm the hook, install the browser) is the human dev's job
-— see `README.md` §"Visual snapshot tests". Assume it is already armed.
-
-**Ruff is the kit's own gate — nothing else lints this repo.** There is no CI
-here, and both consumers `extend-exclude` this submodule from their ruff on the
+**Ruff is the kit's own gate — nothing else lints this repo.** CI here runs only
+the snapshots, and both consumers `extend-exclude` this submodule from their ruff on the
 grounds that the kit's dev-only `tests/` are the kit's business, not theirs. That
 gate was missing until it bit: E153-S05 shipped a 101-char `def` over our own
 `line-length = 100`, and it surfaced only as red CI in DEVPROTOCOL, whose
@@ -85,8 +84,7 @@ regression. On a mismatch the suite dumps `tests/__screenshots__/<name>.actual.p
 (git-ignored) — read it to see what moved. Determinism knobs (fixed 1280×900
 viewport, device scale 1, reduced motion, UTC, killed animations) + the tolerant
 PIL pixel-diff (`_MAX_DIFF_RATIO = 0.01`, absorbs font anti-aliasing jitter) live in
-`tests/conftest.py`. Emergency bypass exists (`SKIP_SNAPSHOT_TESTS=1`) — **do not
-use it**; fix the render or re-baseline instead.
+`tests/conftest.py`. CI has no bypass: fix the render or re-baseline.
 
 ## Conventions
 
