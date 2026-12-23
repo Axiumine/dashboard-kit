@@ -1,9 +1,8 @@
-# The visual snapshot suite, on every pull request into main: too slow for a git hook. A pull request from a
-# fork runs on a GitHub-hosted machine, never on a self-hosted runner.
+# The visual snapshot suite, on every pull request into main: too slow for a git hook. It runs on GitHub-hosted
+# machines (free for a public repository).
 #
 # The baselines in tests/__screenshots__/ depend on the platform's fonts, so the suite runs in a pinned Debian
-# trixie container with those fonts, not on the runner itself (self-hosted runners are bare and shared, and
-# Chromium's system libraries need root).
+# trixie container with those fonts, not on the runner itself.
 name: CI
 
 on:
@@ -20,14 +19,13 @@ concurrency:
 jobs:
   visual-snapshots:
     name: visual-snapshots
-    runs-on: ${{ github.event.pull_request.head.repo.fork && fromJSON('["ubuntu-latest"]') || github.event.pull_request.user.login == 'dependabot[bot]' && 'dependabot-ci' || fromJSON('["self-hosted","Linux","X64"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The checkout is mounted read-only and the container works on a copy, so nothing owned by root is left in
-      # the runner's workspace. Playwright and pytest come from uv.lock.
+      # The checkout is mounted read-only and the container works on a copy. Playwright and pytest come from uv.lock.
       - name: pytest, visual snapshots
         env:
           # uv 0.12.17 on Debian trixie.
