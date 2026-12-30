@@ -34,14 +34,15 @@ behaviour. Not vendored into app wheels — a dev aid only.
 
 A Playwright suite screenshots `demo/gallery.html` (full page + interactive states)
 and diffs against committed baselines in `tests/__screenshots__/`, so an edit to
-`static/` or `templates/` that changes the render is caught before it ships. A
-`.githooks/pre-commit` hook runs it automatically on any commit touching a
-render path. **Dev-only — no Python ships in a consumer wheel.**
+`static/` or `templates/` that changes the render is caught before it ships. CI
+runs it on every pull request into `main` (job `visual-snapshots` in
+`.github/workflows/ci.yml`), in a pinned Debian trixie container; no git hook
+runs it. **Dev-only — no Python ships in a consumer wheel.**
 
 **New dev machine — once per clone:**
 
 ```bash
-git config core.hooksPath .githooks          # arm the pre-commit gate
+git config core.hooksPath .githooks          # arm the pre-commit gate (ruff)
 uv sync && uv run playwright install chromium # test venv + headless browser (~177MB)
 ```
 
@@ -54,16 +55,14 @@ uv run pytest --snapshot-update # re-baseline after an INTENDED visual change, t
 ```
 
 Baselines are headless-Chromium + Linux specific; a different OS/browser can
-false-fail on font anti-aliasing. Bypass the hook in a pinch (discouraged):
-`SKIP_SNAPSHOT_TESTS=1 git commit …`. See `CLAUDE.md` for the full rule.
+false-fail on font anti-aliasing. See `CLAUDE.md` for the full rule.
 
 ## Lint
 
-The same `.githooks/pre-commit` also runs `ruff check` + `ruff format --check`
-when a commit stages `*.py` or `pyproject.toml` — the kit's only lint gate (there
-is no CI here, and both consumers exclude this submodule from their own ruff).
-Bypass in a pinch (discouraged): `SKIP_LINT=1 git commit …`; it skips only the
-ruff gate, never the snapshots.
+`.githooks/pre-commit` runs `ruff check` + `ruff format --check` when a commit
+stages `*.py` or `pyproject.toml` — the kit's only lint gate (CI here runs the
+snapshots, and both consumers exclude this submodule from their own ruff).
+Bypass in a pinch (discouraged): `SKIP_LINT=1 git commit …`.
 
 ```bash
 uv run ruff check . && uv run ruff format --check .   # what the gate runs
