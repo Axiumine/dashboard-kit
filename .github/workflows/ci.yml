@@ -40,9 +40,19 @@ jobs:
             -e UV_PYTHON=3.14 -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
             "$IMAGE" sh -euc '
               export DEBIAN_FRONTEND=noninteractive
+              # The live archive drops a version when a newer one replaces it: a dated snapshot of the archive
+              # keeps the pinned fonts installable.
+              echo "deb [check-valid-until=no signed-by=/usr/share/keyrings/debian-archive-keyring.gpg]" \
+                "http://snapshot.debian.org/archive/debian/20261223T000000Z trixie main" \
+                >/etc/apt/sources.list.d/snapshot.list
+              # Priority 1001 keeps these versions: playwright install --with-deps installs font packages too,
+              # and would upgrade them.
+              printf "Package: %s\nPin: version %s\nPin-Priority: 1001\n\n" \
+                fonts-noto-core 20201225-2 fonts-dejavu-mono 2.37-8 fonts-noto-color-emoji 2.051-0+deb13u1 \
+                >/etc/apt/preferences.d/fonts
               apt-get update -qq
               apt-get install -y -qq --no-install-recommends \
-                fonts-noto-core=20201225-2 fonts-dejavu-mono=2.37-8 fonts-noto-color-emoji=2.051-0+deb13u1 >/dev/null
+                fonts-noto-core fonts-dejavu-mono fonts-noto-color-emoji >/dev/null
               cp -r /src /tmp/kit
               cd /tmp/kit
               uv sync --locked -q
